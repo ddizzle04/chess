@@ -3,6 +3,7 @@ package dataaccess;
 import model.UserData;
 import java.util.HashMap;
 import java.util.Map;
+import org.mindrot.jbcrypt.BCrypt;
 
 public class MemoryUserDAO implements UserDAO {
     private final Map<String, UserData> users = new HashMap<>();
@@ -18,7 +19,12 @@ public class MemoryUserDAO implements UserDAO {
             throw new DataAccessException("User already exists");
         }
 
-        users.put(user.username(), user);
+        String hashedPassword = BCrypt.hashpw(user.password(), BCrypt.gensalt());
+        users.put(user.username(), new UserData(
+                user.username(),
+                hashedPassword,
+                user.email()
+        ));
     }
 
     @Override
