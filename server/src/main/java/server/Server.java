@@ -21,6 +21,12 @@ public class Server {
     public Server() {
         javalin = Javalin.create(config -> config.staticFiles.add("web"));
 
+        javalin.exception(DataAccessException.class, (e, ctx) -> {
+            ctx.status(500);
+            ctx.contentType("application/json");
+            ctx.result("{\"message\":\"Error: database error\"}");
+        });
+
         UserDAO userDAO;
         AuthDAO authDAO;
         GameDAO gameDAO;
