@@ -83,4 +83,20 @@ class ServerFacadeTests {
 
         assertEquals("Incorrect username or password.", error.getMessage());
     }
+    @Test
+    void logoutInvalidatesToken() throws Exception {
+        var auth = facade.register("player1", "password", "p1@email.com");
+        var token = auth.authToken();
+
+        facade.logout(token);
+
+        var error = assertThrows(IOException.class, () -> facade.logout(token));
+        assertEquals("Your session is no longer valid.", error.getMessage());
+    }
+
+    @Test
+    void logoutRejectsUnknownToken() {
+        var error = assertThrows(IOException.class, () -> facade.logout("unknown-token"));
+        assertEquals("Your session is no longer valid.", error.getMessage());
+    }
 }

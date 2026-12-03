@@ -48,6 +48,23 @@ public class ServerFacade {
         return gson.fromJson(response.body(), AuthData.class);
     }
 
+    public void logout(String authToken) throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(URI.create(serverUrl + "/session"))
+                .timeout(Duration.ofSeconds(5))
+                .header("Authorization", authToken)
+                .DELETE()
+                .build();
+
+        var response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+
+        if (response.statusCode() == 401) {
+            throw new IOException("Your session is no longer valid.");
+        }
+        if (response.statusCode() != 200) {
+            throw new IOException("Logout failed. Try again.");
+        }
+    }
+
     private HttpResponse<String> postUser(String path, UserData user)
             throws IOException, InterruptedException {
         var request = HttpRequest.newBuilder(URI.create(serverUrl + path))
