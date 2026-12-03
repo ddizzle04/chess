@@ -65,6 +65,32 @@ public class ServerFacade {
         }
     }
 
+    public int createGame(String authToken, String gameName)
+            throws IOException, InterruptedException {
+        var body = new CreateGameRequest(gameName);
+        var request = HttpRequest.newBuilder(URI.create(serverUrl + "/game"))
+                .timeout(Duration.ofSeconds(5))
+                .header("Authorization", authToken)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body)))
+                .build();
+
+        var response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+        if (response.statusCode() == 401) {
+            throw new IOException("Your session is no longer valid.");
+        }
+        if (response.statusCode() != 200) {
+            throw new IOException("Could not create the game. Check the game name and try again.");
+        }
+
+        return gson.fromJson(response.body(), CreateGameResponse.class).gameID();
+    }
+
+    private record CreateGameRequest(String gameName) {}
+
+    private record CreateGameResponse(int gameID) {}
+
     private HttpResponse<String> postUser(String path, UserData user)
             throws IOException, InterruptedException {
         var request = HttpRequest.newBuilder(URI.create(serverUrl + path))
