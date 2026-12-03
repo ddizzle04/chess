@@ -63,4 +63,24 @@ class ServerFacadeTests {
 
         assertEquals("That username is already taken.", error.getMessage());
     }
+    @Test
+    void loginSucceeds() throws Exception {
+        facade.register("player1", "password", "p1@email.com");
+
+        var auth = facade.login("player1", "password");
+
+        assertEquals("player1", auth.username());
+        assertNotNull(auth.authToken());
+        assertFalse(auth.authToken().isBlank());
+    }
+
+    @Test
+    void loginRejectsWrongPassword() throws Exception {
+        facade.register("player1", "password", "p1@email.com");
+
+        var error = assertThrows(IOException.class,
+                () -> facade.login("player1", "wrong-password"));
+
+        assertEquals("Incorrect username or password.", error.getMessage());
+    }
 }

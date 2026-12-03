@@ -22,14 +22,7 @@ public class ServerFacade {
 
     public AuthData register(String username, String password, String email)
             throws IOException, InterruptedException {
-        var user = new UserData(username, password, email);
-        var request = HttpRequest.newBuilder(URI.create(serverUrl + "/user"))
-                .timeout(Duration.ofSeconds(5))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(user)))
-                .build();
-
-        var response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        var response = postUser("/user", new UserData(username, password, email));
 
         if (response.statusCode() == 403) {
             throw new IOException("That username is already taken.");
@@ -40,4 +33,30 @@ public class ServerFacade {
 
         return gson.fromJson(response.body(), AuthData.class);
     }
+
+    public AuthData login(String username, String password)
+            throws IOException, InterruptedException {
+        var response = postUser("/session", new UserData(username, password, null));
+
+        if (response.statusCode() == 401) {
+            throw new IOException("Incorrect username or password.");
+        }
+        if (response.statusCode() != 200) {
+            throw new IOException("Login failed. Try again.");
+        }
+
+        return gson.fromJson(response.body(), AuthData.class);
+    }
+
+    private HttpResponse<String> postUser(String path, UserData user)
+            throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(URI.create(serverUrl + path))
+                .timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(user)))
+                .build();
+
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
 }
