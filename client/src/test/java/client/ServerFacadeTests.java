@@ -1,18 +1,30 @@
 package client;
 
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import server.Server;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 
-public class ServerFacadeTests {
+import static org.junit.jupiter.api.Assertions.*;
 
+class ServerFacadeTests {
     private static Server server;
+    private static ServerFacade facade;
+    private static int port;
 
     @BeforeAll
-    public static void init() {
+    static void startServer() {
         server = new Server();
-        var port = server.run(0);
-        System.out.println("Started test HTTP server on " + port);
+        port = server.run(0);
+        facade = new ServerFacade(port);
     }
 
     @AfterAll
@@ -20,10 +32,35 @@ public class ServerFacadeTests {
         server.stop();
     }
 
+    @BeforeEach
+    void clearDatabase() throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/db"))
+                .timeout(Duration.ofSeconds(5))
+                .DELETE()
+                .build();
 
-    @Test
-    public void sampleTest() {
-        Assertions.assertTrue(true);
+        var response = HttpClient.newHttpClient()
+                .send(request, HttpResponse.BodyHandlers.discarding());
+
+        assertEquals(200, response.statusCode());
     }
 
+    @Test
+    void registerSucceeds() throws Exception {
+        var auth = facade.register("player1", "password", "p1@email.com");
+
+        assertEquals("player1", auth.username());
+        assertNotNull(auth.authToken());
+        assertFalse(auth.authToken().isBlank());
+    }
+
+    @Test
+    void registerRejectsDuplicateUsername() throws Exception {
+        facade.register("player1", "password", "p1@email.com");
+
+        var error = assertThrows(IOException.class,
+                () -> facade.register("player1", "password", "other@email.com"));
+
+        assertEquals("That username is already taken.", error.getMessage());
+    }
 }
