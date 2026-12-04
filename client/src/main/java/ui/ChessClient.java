@@ -42,7 +42,8 @@ public class ChessClient {
                 if (auth == null) {
                     handleSignedOut(command, words);
                 } else {
-                    System.out.println("Type quit to exit.");
+                    String arguments = line.substring(words[0].length()).trim();
+                        handleSignedIn(command, arguments);
                 }
             } catch (ConnectException e) {
                 System.out.println("Could not connect to the chess server.");
@@ -78,6 +79,34 @@ public class ChessClient {
                 }
                 auth = facade.login(words[1], words[2]);
                 System.out.println("Signed in as " + auth.username() + ".");
+            }
+            default -> System.out.println("Unknown command. Type help.");
+        }
+    }
+    private void handleSignedIn(String command, String arguments)
+            throws IOException, InterruptedException {
+        switch (command) {
+            case "help" -> {
+                System.out.println("create <game name>");
+                System.out.println("logout");
+                System.out.println("quit");
+            }
+            case "create" -> {
+                if (arguments.isEmpty()) {
+                    System.out.println("Usage: create <game name>");
+                    return;
+                }
+                facade.createGame(auth.authToken(), arguments);
+                System.out.println("Created game: " + arguments);
+            }
+            case "logout" -> {
+                if (!arguments.isEmpty()) {
+                    System.out.println("Usage: logout");
+                    return;
+                }
+                facade.logout(auth.authToken());
+                auth = null;
+                System.out.println("Signed out.");
             }
             default -> System.out.println("Unknown command. Type help.");
         }
