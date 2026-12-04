@@ -2,15 +2,18 @@ package ui;
 
 import client.ServerFacade;
 import model.AuthData;
+import model.GameData;
 
 import java.io.IOException;
 import java.net.ConnectException;
+import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
 
 public class ChessClient {
     private final ServerFacade facade;
     private AuthData auth;
+    private List<GameData> displayedGames = List.of();
 
     public ChessClient(int port) {
         facade = new ServerFacade(port);
@@ -43,7 +46,7 @@ public class ChessClient {
                     handleSignedOut(command, words);
                 } else {
                     String arguments = line.substring(words[0].length()).trim();
-                        handleSignedIn(command, arguments);
+                    handleSignedIn(command, arguments);
                 }
             } catch (ConnectException e) {
                 System.out.println("Could not connect to the chess server.");
@@ -69,6 +72,7 @@ public class ChessClient {
                     System.out.println("Usage: register <username> <password> <email>");
                     return;
                 }
+
                 auth = facade.register(words[1], words[2], words[3]);
                 System.out.println("Signed in as " + auth.username() + ".");
             }
@@ -77,17 +81,20 @@ public class ChessClient {
                     System.out.println("Usage: login <username> <password>");
                     return;
                 }
+
                 auth = facade.login(words[1], words[2]);
                 System.out.println("Signed in as " + auth.username() + ".");
             }
             default -> System.out.println("Unknown command. Type help.");
         }
     }
+
     private void handleSignedIn(String command, String arguments)
             throws IOException, InterruptedException {
         switch (command) {
             case "help" -> {
                 System.out.println("create <game name>");
+                System.out.println("list");
                 System.out.println("logout");
                 System.out.println("quit");
             }
@@ -96,19 +103,48 @@ public class ChessClient {
                     System.out.println("Usage: create <game name>");
                     return;
                 }
+
                 facade.createGame(auth.authToken(), arguments);
                 System.out.println("Created game: " + arguments);
+            }
+            case "list" -> {
+                if (!arguments.isEmpty()) {
+                    System.out.println("Usage: list");
+                    return;
+                }
+
+                listGames();
             }
             case "logout" -> {
                 if (!arguments.isEmpty()) {
                     System.out.println("Usage: logout");
                     return;
                 }
+
                 facade.logout(auth.authToken());
                 auth = null;
+                displayedGames = List.of();
                 System.out.println("Signed out.");
             }
             default -> System.out.println("Unknown command. Type help.");
+        }
+    }
+
+    private void listGames() throws IOException, InterruptedException {
+        displayedGames = facade.listGames(auth.authToken());
+
+        if (displayedGames.isEmpty()) {
+            System.out.println("No games yet. Type create <game name> to start one.");
+            return;
+        }
+
+        for (int i = 0; i < displayedGames.size(); i++) {
+            GameData game = displayedGames.get(i);
+            String white = game.whiteUsername() == null ? "Open" : game.whiteUsername();
+            String black = game.blackUsername() == null ? "Open" : game.blackUsername();
+
+            System.out.printf("%d. %s | White: %s | Black: %s%n",
+                    i + 1, game.gameName(), white, black);
         }
     }
 }
