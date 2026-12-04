@@ -1,5 +1,7 @@
 package ui;
 
+import chess.ChessBoard;
+import chess.ChessGame.TeamColor;
 import client.ServerFacade;
 import model.AuthData;
 import model.GameData;
@@ -95,6 +97,8 @@ public class ChessClient {
             case "help" -> {
                 System.out.println("create <game name>");
                 System.out.println("list");
+                System.out.println("play <game number> <white|black>");
+                System.out.println("observe <game number>");
                 System.out.println("logout");
                 System.out.println("quit");
             }
@@ -115,6 +119,8 @@ public class ChessClient {
 
                 listGames();
             }
+            case "play" -> playGame(arguments);
+            case "observe" -> observeGame(arguments);
             case "logout" -> {
                 if (!arguments.isEmpty()) {
                     System.out.println("Usage: logout");
@@ -146,5 +152,73 @@ public class ChessClient {
             System.out.printf("%d. %s | White: %s | Black: %s%n",
                     i + 1, game.gameName(), white, black);
         }
+    }
+
+    private void playGame(String arguments) throws IOException, InterruptedException {
+        String[] words = arguments.split("\\s+");
+        if (words.length != 2) {
+            System.out.println("Usage: play <game number> <white|black>");
+            return;
+        }
+
+        TeamColor color;
+        switch (words[1].toLowerCase(Locale.ROOT)) {
+            case "white" -> color = TeamColor.WHITE;
+            case "black" -> color = TeamColor.BLACK;
+            default -> {
+                System.out.println("Choose white or black.");
+                return;
+            }
+        }
+
+        GameData game = findDisplayedGame(words[0]);
+        if (game == null) {
+            return;
+        }
+
+        facade.joinGame(auth.authToken(), game.gameID(), color.name());
+        System.out.println("Joined " + game.gameName() + " as " + color + ".");
+        drawStartingBoard(color);
+    }
+
+    private void observeGame(String arguments) {
+        if (arguments.isEmpty() || arguments.split("\\s+").length != 1) {
+            System.out.println("Usage: observe <game number>");
+            return;
+        }
+
+        GameData game = findDisplayedGame(arguments);
+        if (game == null) {
+            return;
+        }
+
+        System.out.println("Observing " + game.gameName() + ".");
+        drawStartingBoard(TeamColor.WHITE);
+    }
+
+    private GameData findDisplayedGame(String selection) {
+        if (displayedGames.isEmpty()) {
+            System.out.println("Type list to see available game numbers.");
+            return null;
+        }
+
+        try {
+            int number = Integer.parseInt(selection);
+            if (number >= 1 && number <= displayedGames.size()) {
+                return displayedGames.get(number - 1);
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("Enter a game number from the list.");
+            return null;
+        }
+
+        System.out.println("That game number is out of range. Type list to see your options.");
+        return null;
+    }
+
+    private void drawStartingBoard(TeamColor color) {
+        ChessBoard board = new ChessBoard();
+        board.resetBoard();
+        BoardRenderer.draw(board, color);
     }
 }
