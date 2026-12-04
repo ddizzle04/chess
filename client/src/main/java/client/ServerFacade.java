@@ -109,6 +109,31 @@ public class ServerFacade {
         return gson.fromJson(response.body(), ListGamesResponse.class).games();
     }
 
+    public void joinGame(String authToken, int gameID, String playerColor)
+            throws IOException, InterruptedException {
+        var body = new JoinGameRequest(gameID, playerColor);
+        var request = HttpRequest.newBuilder(URI.create(serverUrl + "/game"))
+                .timeout(Duration.ofSeconds(5))
+                .header("Authorization", authToken)
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(gson.toJson(body)))
+                .build();
+
+        var response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+
+        if (response.statusCode() == 401) {
+            throw new IOException("Your session is no longer valid.");
+        }
+        if (response.statusCode() == 403) {
+            throw new IOException("That color is already taken.");
+        }
+        if (response.statusCode() != 200) {
+            throw new IOException("Could not join the game. Check the game and color.");
+        }
+    }
+
+    private record JoinGameRequest(int gameID, String playerColor) {}
+
     private record ListGamesResponse(List<GameData> games) {}
 
     private record CreateGameRequest(String gameName) {}

@@ -134,4 +134,28 @@ class ServerFacadeTests {
 
         assertEquals("Your session is no longer valid.", error.getMessage());
     }
+    @Test
+    void joinGameAssignsTheChosenColor() throws Exception {
+        var auth = facade.register("player1", "password", "p1@email.com");
+        int gameID = facade.createGame(auth.authToken(), "Friday Chess");
+
+        facade.joinGame(auth.authToken(), gameID, "WHITE");
+
+        var game = facade.listGames(auth.authToken()).get(0);
+        assertEquals("player1", game.whiteUsername());
+        assertNull(game.blackUsername());
+    }
+
+    @Test
+    void joinGameRejectsAnOccupiedColor() throws Exception {
+        var first = facade.register("player1", "password", "p1@email.com");
+        var second = facade.register("player2", "password", "p2@email.com");
+        int gameID = facade.createGame(first.authToken(), "Friday Chess");
+        facade.joinGame(first.authToken(), gameID, "WHITE");
+
+        var error = assertThrows(IOException.class,
+                () -> facade.joinGame(second.authToken(), gameID, "WHITE"));
+
+        assertEquals("That color is already taken.", error.getMessage());
+    }
 }
