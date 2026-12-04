@@ -10,15 +10,20 @@ public class BoardRenderer {
     private static final String DARK_SQUARE = "\u001b[48;5;137m";
     private static final String PIECE_TEXT = "\u001b[30m";
     private static final String RESET = "\u001b[0m";
-    private static final String FILE_LABELS = "    a  b  c  d  e  f  g  h";
 
-    public static void drawWhite(ChessBoard board) {
-        System.out.println(FILE_LABELS);
+    public static void draw(ChessBoard board, ChessGame.TeamColor perspective) {
+        boolean white = perspective == ChessGame.TeamColor.WHITE;
+        String labels = white ? "    a  b  c  d  e  f  g  h"
+                : "    h  g  f  e  d  c  b  a";
 
-        for (int row = 8; row >= 1; row--) {
+        System.out.println(labels);
+
+        for (int screenRow = 0; screenRow < 8; screenRow++) {
+            int row = white ? 8 - screenRow : 1 + screenRow;
             System.out.print(row + "  ");
 
-            for (int col = 1; col <= 8; col++) {
+            for (int screenCol = 0; screenCol < 8; screenCol++) {
+                int col = white ? 1 + screenCol : 8 - screenCol;
                 String background = (row + col) % 2 == 1 ? LIGHT_SQUARE : DARK_SQUARE;
                 ChessPiece piece = board.getPiece(new ChessPosition(row, col));
 
@@ -28,7 +33,7 @@ public class BoardRenderer {
             System.out.println("  " + row);
         }
 
-        System.out.println(FILE_LABELS);
+        System.out.println(labels);
     }
 
     private static char symbol(ChessPiece piece) {
