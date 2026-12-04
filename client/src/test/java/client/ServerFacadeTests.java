@@ -115,4 +115,23 @@ class ServerFacadeTests {
 
         assertEquals("Your session is no longer valid.", error.getMessage());
     }
+    @Test
+    void listGamesReturnsTheCreatedGame() throws Exception {
+        var auth = facade.register("player1", "password", "p1@email.com");
+        int gameID = facade.createGame(auth.authToken(), "Friday Chess");
+
+        var games = facade.listGames(auth.authToken());
+
+        assertEquals(1, games.size());
+        assertEquals(gameID, games.get(0).gameID());
+        assertEquals("Friday Chess", games.get(0).gameName());
+    }
+
+    @Test
+    void listGamesRejectsUnknownToken() {
+        var error = assertThrows(IOException.class,
+                () -> facade.listGames("unknown-token"));
+
+        assertEquals("Your session is no longer valid.", error.getMessage());
+    }
 }

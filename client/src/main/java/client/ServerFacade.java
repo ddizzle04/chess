@@ -10,6 +10,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import model.GameData;
+import java.util.List;
 
 public class ServerFacade {
     private final String serverUrl;
@@ -86,6 +88,28 @@ public class ServerFacade {
 
         return gson.fromJson(response.body(), CreateGameResponse.class).gameID();
     }
+
+    public List<GameData> listGames(String authToken)
+            throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(URI.create(serverUrl + "/game"))
+                .timeout(Duration.ofSeconds(5))
+                .header("Authorization", authToken)
+                .GET()
+                .build();
+
+        var response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+        if (response.statusCode() == 401) {
+            throw new IOException("Your session is no longer valid.");
+        }
+        if (response.statusCode() != 200) {
+            throw new IOException("Could not list games. Try again.");
+        }
+
+        return gson.fromJson(response.body(), ListGamesResponse.class).games();
+    }
+
+    private record ListGamesResponse(List<GameData> games) {}
 
     private record CreateGameRequest(String gameName) {}
 
