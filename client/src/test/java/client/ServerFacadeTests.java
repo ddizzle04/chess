@@ -63,6 +63,7 @@ class ServerFacadeTests {
 
         assertEquals("That username is already taken.", error.getMessage());
     }
+
     @Test
     void loginSucceeds() throws Exception {
         facade.register("player1", "password", "p1@email.com");
@@ -83,6 +84,7 @@ class ServerFacadeTests {
 
         assertEquals("Incorrect username or password.", error.getMessage());
     }
+
     @Test
     void logoutInvalidatesToken() throws Exception {
         var auth = facade.register("player1", "password", "p1@email.com");
@@ -97,8 +99,10 @@ class ServerFacadeTests {
     @Test
     void logoutRejectsUnknownToken() {
         var error = assertThrows(IOException.class, () -> facade.logout("unknown-token"));
+
         assertEquals("Your session is no longer valid.", error.getMessage());
     }
+
     @Test
     void createGameReturnsAnID() throws Exception {
         var auth = facade.register("player1", "password", "p1@email.com");
@@ -115,6 +119,7 @@ class ServerFacadeTests {
 
         assertEquals("Your session is no longer valid.", error.getMessage());
     }
+
     @Test
     void listGamesReturnsTheCreatedGame() throws Exception {
         var auth = facade.register("player1", "password", "p1@email.com");
@@ -134,6 +139,7 @@ class ServerFacadeTests {
 
         assertEquals("Your session is no longer valid.", error.getMessage());
     }
+
     @Test
     void joinGameAssignsTheChosenColor() throws Exception {
         var auth = facade.register("player1", "password", "p1@email.com");
@@ -157,5 +163,16 @@ class ServerFacadeTests {
                 () -> facade.joinGame(second.authToken(), gameID, "WHITE"));
 
         assertEquals("That color is already taken.", error.getMessage());
+    }
+
+    @Test
+    void joinGameRejectsUnknownToken() throws Exception {
+        var auth = facade.register("player1", "password", "p1@email.com");
+        int gameID = facade.createGame(auth.authToken(), "Friday Chess");
+
+        var error = assertThrows(IOException.class,
+                () -> facade.joinGame("unknown-token", gameID, "WHITE"));
+
+        assertEquals("Your session is no longer valid.", error.getMessage());
     }
 }

@@ -8,6 +8,7 @@ import model.GameData;
 
 import java.io.IOException;
 import java.net.ConnectException;
+import java.net.http.HttpTimeoutException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
@@ -39,7 +40,12 @@ public class ChessClient {
             String[] words = line.split("\\s+");
             String command = words[0].toLowerCase(Locale.ROOT);
 
-            if (command.equals("quit") && words.length == 1) {
+            if ((command.equals("help") || command.equals("quit")) && words.length != 1) {
+                System.out.println("Usage: " + command);
+                continue;
+            }
+
+            if (command.equals("quit")) {
                 return;
             }
 
@@ -52,6 +58,8 @@ public class ChessClient {
                 }
             } catch (ConnectException e) {
                 System.out.println("Could not connect to the chess server.");
+            } catch (HttpTimeoutException e) {
+                System.out.println("The chess server took too long to respond. Try again.");
             } catch (IOException e) {
                 System.out.println(e.getMessage());
             } catch (InterruptedException e) {
