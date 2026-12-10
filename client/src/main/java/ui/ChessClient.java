@@ -5,6 +5,7 @@ import client.ServerFacade;
 import model.AuthData;
 import model.GameData;
 import websocket.messages.ServerMessage;
+import chess.ChessGame;
 
 import java.io.IOException;
 import java.net.ConnectException;
@@ -39,7 +40,11 @@ public class ChessClient {
         System.out.println("Welcome to Chess. Type help for commands.");
 
         while (true) {
-            System.out.print(auth == null ? "[signed out] >>> " : "[signed in] >>> ");
+            if (gameView != null) {
+                System.out.print("[in game] >>> ");
+            } else {
+                System.out.print(auth == null ? "[signed out] >>> " : "[signed in] >>> ");
+            }
             if (!scanner.hasNextLine()) {
                 return;
             }
@@ -62,11 +67,16 @@ public class ChessClient {
             }
 
             try {
+                GameView currentGame = gameView;
                 if (auth == null) {
                     handleSignedOut(command, words);
                 } else {
                     String arguments = line.substring(words[0].length()).trim();
-                    handleSignedIn(command, arguments);
+                    if (currentGame != null) {
+                        handleGameplay(command, arguments, currentGame);
+                    } else {
+                        handleSignedIn(command, arguments);
+                    }
                 }
             } catch (ConnectException e) {
                 System.out.println("Could not connect to the chess server.");
@@ -243,9 +253,35 @@ public class ChessClient {
         System.out.println();
 
         switch (message.getServerMessageType()) {
-            case LOAD_GAME -> BoardRenderer.draw(message.getGame().getBoard(), color);
+            case LOAD_GAME -> {
+                GameView updatedGame = new GameView(message.getGame(), color);
+                gameView = updatedGame;
+                BoardRenderer.draw(updatedGame.game().getBoard(), updatedGame.color());
+            }
             case ERROR -> System.out.println(message.getErrorMessage());
             case NOTIFICATION -> System.out.println(message.getMessage());
+        }
+    }
+
+    private volatile GameView gameView;
+
+    private record GameView(ChessGame game, TeamColor color) {}
+
+    private void handleGameplay(String command, String arguments, GameView currentGame) {
+        switch (command) {
+            case "help" -> {
+                System.out.println("help - Show gameplay commands");
+                System.out.println("redraw - Show the current board");
+                System.out.println("quit - Exit the client");
+            }
+            case "redraw" -> {
+                if (!arguments.isEmpty()) {
+                    System.out.println("Usage: redraw");
+                    return;
+                }
+                BoardRenderer.draw(currentGame.game().getBoard(), currentGame.color());
+            }
+            default -> System.out.println("Unknown gameplay command. Type help.");
         }
     }
 }
