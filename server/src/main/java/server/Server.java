@@ -45,8 +45,10 @@ public class Server {
 
         ClearService clearService = new ClearService(userDAO, authDAO, gameDAO);
 
+        WebSocketHandler webSocketHandler = new WebSocketHandler(authDAO, gameDAO, gson);
         javalin.ws("/ws", ws -> {
-            ws.onConnect(ctx -> System.out.println("WebSocket connected"));
+            ws.onMessage(webSocketHandler::onMessage);
+            ws.onClose(webSocketHandler::onClose);
         });
 
         javalin.delete("/db", ctx -> {

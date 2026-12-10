@@ -1,15 +1,14 @@
 package websocket.messages;
 
+import chess.ChessGame;
+
 import java.util.Objects;
 
-/**
- * Represents a Message the server can send through a WebSocket
- * <p>
- * Note: You can add to this class, but you should not alter the existing
- * methods.
- */
 public class ServerMessage {
     ServerMessageType serverMessageType;
+    private ChessGame game;
+    private String errorMessage;
+    private String message;
 
     public enum ServerMessageType {
         LOAD_GAME,
@@ -23,6 +22,24 @@ public class ServerMessage {
 
     public ServerMessageType getServerMessageType() {
         return this.serverMessageType;
+    }
+
+    public static ServerMessage loadGame(ChessGame game) {
+        ServerMessage response = new ServerMessage(ServerMessageType.LOAD_GAME);
+        response.game = game;
+        return response;
+    }
+
+    public static ServerMessage error(String errorMessage) {
+        ServerMessage response = new ServerMessage(ServerMessageType.ERROR);
+        response.errorMessage = "Error: " + errorMessage;
+        return response;
+    }
+
+    public static ServerMessage notification(String message) {
+        ServerMessage response = new ServerMessage(ServerMessageType.NOTIFICATION);
+        response.message = message;
+        return response;
     }
 
     @Override
