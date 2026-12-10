@@ -1,8 +1,12 @@
 package client;
 
 import com.google.gson.Gson;
+import jakarta.websocket.DeploymentException;
 import model.AuthData;
+import model.GameData;
 import model.UserData;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ServerMessage;
 
 import java.io.IOException;
 import java.net.URI;
@@ -10,16 +14,50 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import model.GameData;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class ServerFacade {
     private final String serverUrl;
+    private final URI gameSocketUri;
+    private WebSocketCommunicator gameSocket;
     private final HttpClient httpClient = HttpClient.newHttpClient();
     private final Gson gson = new Gson();
 
     public ServerFacade(int port) {
         serverUrl = "http://localhost:" + port;
+        gameSocketUri = URI.create("ws://localhost:" + port + "/ws");
+    }
+
+    public void connectToGame(String authToken, int gameID,
+                              Consumer<ServerMessage> messageHandler) throws IOException {
+        disconnectFromGame();
+
+        try {
+            gameSocket = new WebSocketCommunicator(gameSocketUri, messageHandler);
+        } catch (DeploymentException e) {
+            throw new IOException("Could not open the game connection.", e);
+        }
+
+        try {
+            gameSocket.send(new UserGameCommand(
+                    UserGameCommand.CommandType.CONNECT, authToken, gameID));
+        } catch (IOException e) {
+            try {
+                disconnectFromGame();
+            } catch (IOException closeError) {
+                e.addSuppressed(closeError);
+            }
+            throw new IOException("Could not send the game connection request.", e);
+        }
+    }
+
+    public void disconnectFromGame() throws IOException {
+        if (gameSocket != null) {
+            WebSocketCommunicator socket = gameSocket;
+            gameSocket = null;
+            socket.close();
+        }
     }
 
     public AuthData register(String username, String password, String email)
@@ -150,5 +188,4 @@ public class ServerFacade {
 
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }
-
 }

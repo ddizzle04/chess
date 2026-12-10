@@ -24,6 +24,18 @@ public class ServerMessage {
         return this.serverMessageType;
     }
 
+    public ChessGame getGame() {
+        return game;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
     public static ServerMessage loadGame(ChessGame game) {
         ServerMessage response = new ServerMessage(ServerMessageType.LOAD_GAME);
         response.game = game;

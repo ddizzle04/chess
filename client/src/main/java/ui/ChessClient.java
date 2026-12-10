@@ -1,10 +1,10 @@
 package ui;
 
-import chess.ChessBoard;
 import chess.ChessGame.TeamColor;
 import client.ServerFacade;
 import model.AuthData;
 import model.GameData;
+import websocket.messages.ServerMessage;
 
 import java.io.IOException;
 import java.net.ConnectException;
@@ -23,6 +23,18 @@ public class ChessClient {
     }
 
     public void run() {
+        try {
+            runConsole();
+        } finally {
+            try {
+                facade.disconnectFromGame();
+            } catch (IOException e) {
+                System.out.println("Could not close the game connection.");
+            }
+        }
+    }
+
+    private void runConsole() {
         Scanner scanner = new Scanner(System.in);
         System.out.println("Welcome to Chess. Type help for commands.");
 
@@ -135,6 +147,7 @@ public class ChessClient {
                     return;
                 }
 
+                facade.disconnectFromGame();
                 facade.logout(auth.authToken());
                 auth = null;
                 displayedGames = List.of();
@@ -185,11 +198,12 @@ public class ChessClient {
         }
 
         facade.joinGame(auth.authToken(), game.gameID(), color.name());
+        facade.connectToGame(auth.authToken(), game.gameID(),
+                message -> handleGameMessage(message, color));
         System.out.println("Joined " + game.gameName() + " as " + color + ".");
-        drawStartingBoard(color);
     }
 
-    private void observeGame(String arguments) {
+    private void observeGame(String arguments) throws IOException {
         if (arguments.isEmpty() || arguments.split("\\s+").length != 1) {
             System.out.println("Usage: observe <game number>");
             return;
@@ -200,8 +214,9 @@ public class ChessClient {
             return;
         }
 
+        facade.connectToGame(auth.authToken(), game.gameID(),
+                message -> handleGameMessage(message, TeamColor.WHITE));
         System.out.println("Observing " + game.gameName() + ".");
-        drawStartingBoard(TeamColor.WHITE);
     }
 
     private GameData findDisplayedGame(String selection) {
@@ -224,9 +239,13 @@ public class ChessClient {
         return null;
     }
 
-    private void drawStartingBoard(TeamColor color) {
-        ChessBoard board = new ChessBoard();
-        board.resetBoard();
-        BoardRenderer.draw(board, color);
+    private void handleGameMessage(ServerMessage message, TeamColor color) {
+        System.out.println();
+
+        switch (message.getServerMessageType()) {
+            case LOAD_GAME -> BoardRenderer.draw(message.getGame().getBoard(), color);
+            case ERROR -> System.out.println(message.getErrorMessage());
+            case NOTIFICATION -> System.out.println(message.getMessage());
+        }
     }
 }
