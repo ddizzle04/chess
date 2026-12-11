@@ -1,10 +1,12 @@
 package client;
 
+import chess.ChessMove;
 import com.google.gson.Gson;
 import jakarta.websocket.DeploymentException;
 import model.AuthData;
 import model.GameData;
 import model.UserData;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
 
@@ -58,6 +60,14 @@ public class ServerFacade {
             gameSocket = null;
             socket.close();
         }
+    }
+
+    public void makeMove(String authToken, int gameID, ChessMove move) throws IOException {
+        if (gameSocket == null) {
+            throw new IOException("Connect to a game first.");
+        }
+
+        gameSocket.send(new MakeMoveCommand(authToken, gameID, move));
     }
 
     public AuthData register(String username, String password, String email)

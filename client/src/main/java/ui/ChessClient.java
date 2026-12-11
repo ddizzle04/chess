@@ -1,11 +1,14 @@
 package ui;
 
+import chess.ChessGame;
 import chess.ChessGame.TeamColor;
+import chess.ChessMove;
+import chess.ChessPiece.PieceType;
+import chess.ChessPosition;
 import client.ServerFacade;
 import model.AuthData;
 import model.GameData;
 import websocket.messages.ServerMessage;
-import chess.ChessGame;
 
 import java.io.IOException;
 import java.net.ConnectException;
@@ -18,6 +21,9 @@ public class ChessClient {
     private final ServerFacade facade;
     private AuthData auth;
     private List<GameData> displayedGames = List.of();
+    private volatile GameView gameView;
+
+    private record GameView(int gameID, ChessGame game, TeamColor color) {}
 
     public ChessClient(int port) {
         facade = new ServerFacade(port);
@@ -209,7 +215,7 @@ public class ChessClient {
 
         facade.joinGame(auth.authToken(), game.gameID(), color.name());
         facade.connectToGame(auth.authToken(), game.gameID(),
-                message -> handleGameMessage(message, color));
+                message -> handleGameMessage(message, game.gameID(), color));
         System.out.println("Joined " + game.gameName() + " as " + color + ".");
     }
 
@@ -225,7 +231,7 @@ public class ChessClient {
         }
 
         facade.connectToGame(auth.authToken(), game.gameID(),
-                message -> handleGameMessage(message, TeamColor.WHITE));
+                message -> handleGameMessage(message, game.gameID(), TeamColor.WHITE));
         System.out.println("Observing " + game.gameName() + ".");
     }
 
@@ -249,12 +255,12 @@ public class ChessClient {
         return null;
     }
 
-    private void handleGameMessage(ServerMessage message, TeamColor color) {
+    private void handleGameMessage(ServerMessage message, int gameID, TeamColor color) {
         System.out.println();
 
         switch (message.getServerMessageType()) {
             case LOAD_GAME -> {
-                GameView updatedGame = new GameView(message.getGame(), color);
+                GameView updatedGame = new GameView(gameID, message.getGame(), color);
                 gameView = updatedGame;
                 BoardRenderer.draw(updatedGame.game().getBoard(), updatedGame.color());
             }
@@ -263,15 +269,13 @@ public class ChessClient {
         }
     }
 
-    private volatile GameView gameView;
-
-    private record GameView(ChessGame game, TeamColor color) {}
-
-    private void handleGameplay(String command, String arguments, GameView currentGame) {
+    private void handleGameplay(String command, String arguments, GameView currentGame)
+            throws IOException {
         switch (command) {
             case "help" -> {
                 System.out.println("help - Show gameplay commands");
                 System.out.println("redraw - Show the current board");
+                System.out.println("move <from> <to> [queen|rook|bishop|knight] - Make a move");
                 System.out.println("quit - Exit the client");
             }
             case "redraw" -> {
@@ -279,9 +283,45 @@ public class ChessClient {
                     System.out.println("Usage: redraw");
                     return;
                 }
+
                 BoardRenderer.draw(currentGame.game().getBoard(), currentGame.color());
             }
+            case "move" -> movePiece(arguments, currentGame.gameID());
             default -> System.out.println("Unknown gameplay command. Type help.");
         }
+    }
+
+    private void movePiece(String arguments, int gameID) throws IOException {
+        String[] words = arguments.toLowerCase(Locale.ROOT).split("\\s+");
+        if (words.length < 2 || words.length > 3 ||
+                !words[0].matches("[a-h][1-8]") || !words[1].matches("[a-h][1-8]")) {
+            System.out.println("Usage: move <from> <to> [queen|rook|bishop|knight]");
+            return;
+        }
+
+        PieceType promotion = null;
+        if (words.length == 3) {
+            promotion = switch (words[2]) {
+                case "q", "queen" -> PieceType.QUEEN;
+                case "r", "rook" -> PieceType.ROOK;
+                case "b", "bishop" -> PieceType.BISHOP;
+                case "n", "knight" -> PieceType.KNIGHT;
+                default -> null;
+            };
+
+            if (promotion == null) {
+                System.out.println("Choose queen, rook, bishop, or knight for promotion.");
+                return;
+            }
+        }
+
+        ChessMove move = new ChessMove(parseSquare(words[0]), parseSquare(words[1]), promotion);
+        facade.makeMove(auth.authToken(), gameID, move);
+    }
+
+    private ChessPosition parseSquare(String square) {
+        int row = square.charAt(1) - '0';
+        int column = square.charAt(0) - 'a' + 1;
+        return new ChessPosition(row, column);
     }
 }
