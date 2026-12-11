@@ -1,5 +1,6 @@
 package server;
 
+import chess.ChessGame;
 import chess.ChessGame.TeamColor;
 import chess.ChessMove;
 import chess.ChessPosition;
@@ -115,7 +116,13 @@ public class WebSocketHandler {
             return;
         }
 
-        String currentPlayer = game.game().getTeamTurn() == TeamColor.WHITE
+        ChessGame chessGame = game.game();
+        if (chessGame.isGameOver()) {
+            send(ctx, ServerMessage.error("The game is already over"));
+            return;
+        }
+
+        String currentPlayer = chessGame.getTeamTurn() == TeamColor.WHITE
                 ? game.whiteUsername()
                 : game.blackUsername();
         if (!auth.username().equals(currentPlayer)) {
@@ -131,20 +138,45 @@ public class WebSocketHandler {
         }
 
         try {
-            game.game().makeMove(move);
+            chessGame.makeMove(move);
         } catch (InvalidMoveException e) {
             send(ctx, ServerMessage.error("Illegal move"));
             return;
         }
 
+        TeamColor nextTurn = chessGame.getTeamTurn();
+        boolean inCheck = chessGame.isInCheck(nextTurn);
+        boolean checkmate = inCheck && chessGame.isInCheckmate(nextTurn);
+        boolean stalemate = !inCheck && chessGame.isInStalemate(nextTurn);
+
+        if (checkmate || stalemate) {
+            chessGame.endGame();
+        }
+
         gameDAO.updateGame(game);
-        broadcast(game.gameID(), ServerMessage.loadGame(game.game()), null);
+        broadcast(game.gameID(), ServerMessage.loadGame(chessGame), null);
 
         String from = squareName(move.getStartPosition());
         String to = squareName(move.getEndPosition());
         ServerMessage notification =
                 ServerMessage.notification(auth.username() + " moved from " + from + " to " + to);
         broadcast(game.gameID(), notification, ctx.session);
+
+        String nextPlayer = nextTurn == TeamColor.WHITE
+                ? game.whiteUsername()
+                : game.blackUsername();
+        String player = nextPlayer == null ? nextTurn.toString() : nextPlayer;
+
+        if (checkmate) {
+            broadcast(game.gameID(),
+                    ServerMessage.notification(player + " is in checkmate."), null);
+        } else if (stalemate) {
+            broadcast(game.gameID(),
+                    ServerMessage.notification("Stalemate. The game is a draw."), null);
+        } else if (inCheck) {
+            broadcast(game.gameID(),
+                    ServerMessage.notification(player + " is in check."), null);
+        }
     }
 
     private void broadcast(int gameID, ServerMessage message, Session excludedSession) {
