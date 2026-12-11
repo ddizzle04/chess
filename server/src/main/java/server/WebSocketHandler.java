@@ -1,5 +1,9 @@
 package server;
 
+import chess.ChessGame.TeamColor;
+import chess.ChessMove;
+import chess.ChessPosition;
+import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import dataaccess.AuthDAO;
@@ -10,6 +14,7 @@ import io.javalin.websocket.WsMessageContext;
 import model.AuthData;
 import model.GameData;
 import org.eclipse.jetty.websocket.api.Session;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
 
@@ -22,7 +27,7 @@ public class WebSocketHandler {
     private final Gson gson;
     private final Map<Session, Connection> connections = new HashMap<>();
 
-    private record Connection(int gameID, WsMessageContext socket) {}
+    private record Connection(int gameID, String authToken, WsMessageContext socket) {}
 
     public WebSocketHandler(AuthDAO authDAO, GameDAO gameDAO, Gson gson) {
         this.authDAO = authDAO;
@@ -35,17 +40,24 @@ public class WebSocketHandler {
             UserGameCommand command =
                     gson.fromJson(ctx.message(), UserGameCommand.class);
 
-            if (command == null ||
-                    command.getCommandType() != UserGameCommand.CommandType.CONNECT) {
-                send(ctx, ServerMessage.error("Expected a CONNECT command"));
+            if (command == null || command.getCommandType() == null) {
+                send(ctx, ServerMessage.error("Missing command type"));
                 return;
             }
 
-            connect(ctx, command);
+            switch (command.getCommandType()) {
+                case CONNECT -> connect(ctx, command);
+                case MAKE_MOVE -> {
+                    MakeMoveCommand moveCommand =
+                            gson.fromJson(ctx.message(), MakeMoveCommand.class);
+                    makeMove(ctx, moveCommand);
+                }
+                default -> send(ctx, ServerMessage.error("Unsupported command"));
+            }
         } catch (JsonParseException e) {
             send(ctx, ServerMessage.error("Invalid JSON"));
         } catch (DataAccessException e) {
-            send(ctx, ServerMessage.error("Could not load the game"));
+            send(ctx, ServerMessage.error("Could not access the game"));
         }
     }
 
@@ -66,7 +78,7 @@ public class WebSocketHandler {
         }
 
         send(ctx, ServerMessage.loadGame(game.game()));
-        connections.put(ctx.session, new Connection(gameID, ctx));
+        connections.put(ctx.session, new Connection(gameID, token, ctx));
 
         String username = auth.username();
         String role = "an observer";
@@ -85,6 +97,59 @@ public class WebSocketHandler {
                 send(other, notification);
             }
         }
+    }
+
+    private synchronized void makeMove(WsMessageContext ctx, MakeMoveCommand command)
+            throws DataAccessException {
+        Connection connection = connections.get(ctx.session);
+        if (connection == null || command.getGameID() == null ||
+                connection.gameID() != command.getGameID() ||
+                !connection.authToken().equals(command.getAuthToken())) {
+            send(ctx, ServerMessage.error("Connect to this game before making a move"));
+            return;
+        }
+
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null) {
+            send(ctx, ServerMessage.error("Invalid auth token"));
+            return;
+        }
+
+        GameData game = gameDAO.getGame(connection.gameID());
+        if (game == null) {
+            send(ctx, ServerMessage.error("Game does not exist"));
+            return;
+        }
+
+        String currentPlayer = game.game().getTeamTurn() == TeamColor.WHITE
+                ? game.whiteUsername()
+                : game.blackUsername();
+        if (!auth.username().equals(currentPlayer)) {
+            send(ctx, ServerMessage.error("It is not your turn"));
+            return;
+        }
+
+        ChessMove move = command.getMove();
+        if (move == null || !isOnBoard(move.getStartPosition()) ||
+                !isOnBoard(move.getEndPosition())) {
+            send(ctx, ServerMessage.error("Invalid move coordinates"));
+            return;
+        }
+
+        try {
+            game.game().makeMove(move);
+        } catch (InvalidMoveException e) {
+            send(ctx, ServerMessage.error("Illegal move"));
+            return;
+        }
+
+        gameDAO.updateGame(game);
+    }
+
+    private boolean isOnBoard(ChessPosition position) {
+        return position != null &&
+                position.getRow() >= 1 && position.getRow() <= 8 &&
+                position.getColumn() >= 1 && position.getColumn() <= 8;
     }
 
     public synchronized void onClose(WsCloseContext ctx) {
