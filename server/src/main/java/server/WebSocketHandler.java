@@ -54,7 +54,7 @@ public class WebSocketHandler {
                     makeMove(ctx, moveCommand);
                 }
                 case LEAVE -> leave(ctx, command);
-                default -> send(ctx, ServerMessage.error("Unsupported command"));
+                case RESIGN -> resign(ctx, command);
             }
         } catch (JsonParseException e) {
             send(ctx, ServerMessage.error("Invalid JSON"));
@@ -220,6 +220,45 @@ public class WebSocketHandler {
         connections.remove(ctx.session);
         broadcast(game.gameID(), ServerMessage.notification(username + " left the game"),
                 ctx.session);
+    }
+
+    private synchronized void resign(WsMessageContext ctx, UserGameCommand command)
+            throws DataAccessException {
+        Connection connection = connections.get(ctx.session);
+        if (connection == null || command.getGameID() == null ||
+                connection.gameID() != command.getGameID() ||
+                !connection.authToken().equals(command.getAuthToken())) {
+            send(ctx, ServerMessage.error("Connect to this game before resigning"));
+            return;
+        }
+
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null) {
+            send(ctx, ServerMessage.error("Invalid auth token"));
+            return;
+        }
+
+        GameData game = gameDAO.getGame(connection.gameID());
+        if (game == null) {
+            send(ctx, ServerMessage.error("Game does not exist"));
+            return;
+        }
+
+        String username = auth.username();
+        if (!username.equals(game.whiteUsername()) && !username.equals(game.blackUsername())) {
+            send(ctx, ServerMessage.error("Only players can resign"));
+            return;
+        }
+
+        ChessGame chessGame = game.game();
+        if (chessGame.isGameOver()) {
+            send(ctx, ServerMessage.error("The game is already over"));
+            return;
+        }
+
+        chessGame.endGame();
+        gameDAO.updateGame(game);
+        broadcast(game.gameID(), ServerMessage.notification(username + " resigned"), null);
     }
 
     private void broadcast(int gameID, ServerMessage message, Session excludedSession) {
