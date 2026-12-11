@@ -71,6 +71,11 @@ public class ServerFacade {
                 UserGameCommand.CommandType.LEAVE, authToken, gameID));
     }
 
+    public void resignGame(String authToken, int gameID) throws IOException {
+        sendGameCommand(new UserGameCommand(
+                UserGameCommand.CommandType.RESIGN, authToken, gameID));
+    }
+
     private void sendGameCommand(UserGameCommand command) throws IOException {
         if (gameSocket == null) {
             throw new IOException("Connect to a game first.");

@@ -79,7 +79,7 @@ public class ChessClient {
                 } else {
                     String arguments = line.substring(words[0].length()).trim();
                     if (currentGame != null) {
-                        handleGameplay(command, arguments, currentGame);
+                        handleGameplay(command, arguments, currentGame, scanner);
                     } else {
                         handleSignedIn(command, arguments);
                     }
@@ -269,14 +269,15 @@ public class ChessClient {
         }
     }
 
-    private void handleGameplay(String command, String arguments, GameView currentGame)
-            throws IOException {
+    private void handleGameplay(String command, String arguments, GameView currentGame,
+                                Scanner scanner) throws IOException {
         switch (command) {
             case "help" -> {
                 System.out.println("help - Show gameplay commands");
                 System.out.println("redraw - Show the current board");
                 System.out.println("move <from> <to> [queen|rook|bishop|knight] - Make a move");
                 System.out.println("leave - Leave the game and return to the signed-in menu");
+                System.out.println("resign - Forfeit the game after confirming");
                 System.out.println("quit - Exit the client");
             }
             case "redraw" -> {
@@ -289,6 +290,7 @@ public class ChessClient {
             }
             case "move" -> movePiece(arguments, currentGame.gameID());
             case "leave" -> leaveGame(arguments, currentGame.gameID());
+            case "resign" -> resignGame(arguments, currentGame.gameID(), scanner);
             default -> System.out.println("Unknown gameplay command. Type help.");
         }
     }
@@ -334,6 +336,26 @@ public class ChessClient {
             gameView = null;
         }
         System.out.println("Left the game.");
+    }
+
+    private void resignGame(String arguments, int gameID, Scanner scanner)
+            throws IOException {
+        if (!arguments.isEmpty()) {
+            System.out.println("Usage: resign");
+            return;
+        }
+
+        System.out.print("Resign this game? (y/n) ");
+        if (!scanner.hasNextLine()) {
+            return;
+        }
+
+        String answer = scanner.nextLine().trim();
+        if (answer.equalsIgnoreCase("y") || answer.equalsIgnoreCase("yes")) {
+            facade.resignGame(auth.authToken(), gameID);
+        } else {
+            System.out.println("Resignation canceled.");
+        }
     }
 
     private ChessPosition parseSquare(String square) {
