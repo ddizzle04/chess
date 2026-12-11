@@ -90,13 +90,7 @@ public class WebSocketHandler {
 
         ServerMessage notification =
                 ServerMessage.notification(username + " connected as " + role);
-        for (Connection connection : connections.values()) {
-            WsMessageContext other = connection.socket();
-            if (connection.gameID() == gameID &&
-                    other.session != ctx.session && other.session.isOpen()) {
-                send(other, notification);
-            }
-        }
+        broadcast(gameID, notification, ctx.session);
     }
 
     private synchronized void makeMove(WsMessageContext ctx, MakeMoveCommand command)
@@ -144,6 +138,28 @@ public class WebSocketHandler {
         }
 
         gameDAO.updateGame(game);
+        broadcast(game.gameID(), ServerMessage.loadGame(game.game()), null);
+
+        String from = squareName(move.getStartPosition());
+        String to = squareName(move.getEndPosition());
+        ServerMessage notification =
+                ServerMessage.notification(auth.username() + " moved from " + from + " to " + to);
+        broadcast(game.gameID(), notification, ctx.session);
+    }
+
+    private void broadcast(int gameID, ServerMessage message, Session excludedSession) {
+        for (Connection connection : connections.values()) {
+            WsMessageContext socket = connection.socket();
+            if (connection.gameID() == gameID &&
+                    socket.session != excludedSession && socket.session.isOpen()) {
+                send(socket, message);
+            }
+        }
+    }
+
+    private String squareName(ChessPosition position) {
+        char file = (char) ('a' + position.getColumn() - 1);
+        return Character.toString(file) + position.getRow();
     }
 
     private boolean isOnBoard(ChessPosition position) {
