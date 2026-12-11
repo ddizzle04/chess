@@ -53,6 +53,7 @@ public class WebSocketHandler {
                             gson.fromJson(ctx.message(), MakeMoveCommand.class);
                     makeMove(ctx, moveCommand);
                 }
+                case LEAVE -> leave(ctx, command);
                 default -> send(ctx, ServerMessage.error("Unsupported command"));
             }
         } catch (JsonParseException e) {
@@ -177,6 +178,48 @@ public class WebSocketHandler {
             broadcast(game.gameID(),
                     ServerMessage.notification(player + " is in check."), null);
         }
+    }
+
+    private synchronized void leave(WsMessageContext ctx, UserGameCommand command)
+            throws DataAccessException {
+        Connection connection = connections.get(ctx.session);
+        if (connection == null || command.getGameID() == null ||
+                connection.gameID() != command.getGameID() ||
+                !connection.authToken().equals(command.getAuthToken())) {
+            send(ctx, ServerMessage.error("Connect to this game before leaving"));
+            return;
+        }
+
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null) {
+            send(ctx, ServerMessage.error("Invalid auth token"));
+            return;
+        }
+
+        GameData game = gameDAO.getGame(connection.gameID());
+        if (game == null) {
+            send(ctx, ServerMessage.error("Game does not exist"));
+            return;
+        }
+
+        String username = auth.username();
+        boolean leavingWhite = username.equals(game.whiteUsername());
+        boolean leavingBlack = username.equals(game.blackUsername());
+
+        if (leavingWhite || leavingBlack) {
+            GameData updatedGame = new GameData(
+                    game.gameID(),
+                    leavingWhite ? null : game.whiteUsername(),
+                    leavingBlack ? null : game.blackUsername(),
+                    game.gameName(),
+                    game.game()
+            );
+            gameDAO.updateGame(updatedGame);
+        }
+
+        connections.remove(ctx.session);
+        broadcast(game.gameID(), ServerMessage.notification(username + " left the game"),
+                ctx.session);
     }
 
     private void broadcast(int gameID, ServerMessage message, Session excludedSession) {
