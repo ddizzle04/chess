@@ -63,11 +63,20 @@ public class ServerFacade {
     }
 
     public void makeMove(String authToken, int gameID, ChessMove move) throws IOException {
+        sendGameCommand(new MakeMoveCommand(authToken, gameID, move));
+    }
+
+    public void leaveGame(String authToken, int gameID) throws IOException {
+        sendGameCommand(new UserGameCommand(
+                UserGameCommand.CommandType.LEAVE, authToken, gameID));
+    }
+
+    private void sendGameCommand(UserGameCommand command) throws IOException {
         if (gameSocket == null) {
             throw new IOException("Connect to a game first.");
         }
 
-        gameSocket.send(new MakeMoveCommand(authToken, gameID, move));
+        gameSocket.send(command);
     }
 
     public AuthData register(String username, String password, String email)

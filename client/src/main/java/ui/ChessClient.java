@@ -276,6 +276,7 @@ public class ChessClient {
                 System.out.println("help - Show gameplay commands");
                 System.out.println("redraw - Show the current board");
                 System.out.println("move <from> <to> [queen|rook|bishop|knight] - Make a move");
+                System.out.println("leave - Leave the game and return to the signed-in menu");
                 System.out.println("quit - Exit the client");
             }
             case "redraw" -> {
@@ -287,6 +288,7 @@ public class ChessClient {
                 BoardRenderer.draw(currentGame.game().getBoard(), currentGame.color());
             }
             case "move" -> movePiece(arguments, currentGame.gameID());
+            case "leave" -> leaveGame(arguments, currentGame.gameID());
             default -> System.out.println("Unknown gameplay command. Type help.");
         }
     }
@@ -317,6 +319,21 @@ public class ChessClient {
 
         ChessMove move = new ChessMove(parseSquare(words[0]), parseSquare(words[1]), promotion);
         facade.makeMove(auth.authToken(), gameID, move);
+    }
+
+    private void leaveGame(String arguments, int gameID) throws IOException {
+        if (!arguments.isEmpty()) {
+            System.out.println("Usage: leave");
+            return;
+        }
+
+        facade.leaveGame(auth.authToken(), gameID);
+        try {
+            facade.disconnectFromGame();
+        } finally {
+            gameView = null;
+        }
+        System.out.println("Left the game.");
     }
 
     private ChessPosition parseSquare(String square) {
