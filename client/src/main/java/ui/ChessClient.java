@@ -13,9 +13,11 @@ import websocket.messages.ServerMessage;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.http.HttpTimeoutException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
+import java.util.Set;
 
 public class ChessClient {
     private final ServerFacade facade;
@@ -276,6 +278,7 @@ public class ChessClient {
                 System.out.println("help - Show gameplay commands");
                 System.out.println("redraw - Show the current board");
                 System.out.println("move <from> <to> [queen|rook|bishop|knight] - Make a move");
+                System.out.println("highlight <square> - Highlight a piece's legal moves");
                 System.out.println("leave - Leave the game and return to the signed-in menu");
                 System.out.println("resign - Forfeit the game after confirming");
                 System.out.println("quit - Exit the client");
@@ -289,6 +292,7 @@ public class ChessClient {
                 BoardRenderer.draw(currentGame.game().getBoard(), currentGame.color());
             }
             case "move" -> movePiece(arguments, currentGame.gameID());
+            case "highlight" -> highlightMoves(arguments, currentGame);
             case "leave" -> leaveGame(arguments, currentGame.gameID());
             case "resign" -> resignGame(arguments, currentGame.gameID(), scanner);
             default -> System.out.println("Unknown gameplay command. Type help.");
@@ -321,6 +325,30 @@ public class ChessClient {
 
         ChessMove move = new ChessMove(parseSquare(words[0]), parseSquare(words[1]), promotion);
         facade.makeMove(auth.authToken(), gameID, move);
+    }
+
+    private void highlightMoves(String arguments, GameView currentGame) {
+        String square = arguments.toLowerCase(Locale.ROOT);
+        if (!square.matches("[a-h][1-8]")) {
+            System.out.println("Usage: highlight <square>");
+            return;
+        }
+
+        ChessPosition start = parseSquare(square);
+        ChessGame game = currentGame.game();
+        var moves = game.validMoves(start);
+        if (moves == null) {
+            System.out.println("There is no piece on " + square + ".");
+            return;
+        }
+
+        Set<ChessPosition> highlightedSquares = new HashSet<>();
+        highlightedSquares.add(start);
+        for (ChessMove move : moves) {
+            highlightedSquares.add(move.getEndPosition());
+        }
+
+        BoardRenderer.draw(game.getBoard(), currentGame.color(), highlightedSquares);
     }
 
     private void leaveGame(String arguments, int gameID) throws IOException {

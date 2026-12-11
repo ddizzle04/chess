@@ -5,13 +5,21 @@ import chess.ChessGame;
 import chess.ChessPiece;
 import chess.ChessPosition;
 
+import java.util.Set;
+
 public class BoardRenderer {
     private static final String LIGHT_SQUARE = "\u001b[48;5;230m";
     private static final String DARK_SQUARE = "\u001b[48;5;137m";
+    private static final String HIGHLIGHT_SQUARE = "\u001b[48;5;114m";
     private static final String PIECE_TEXT = "\u001b[30m";
     private static final String RESET = "\u001b[0m";
 
     public static void draw(ChessBoard board, ChessGame.TeamColor perspective) {
+        draw(board, perspective, Set.of());
+    }
+
+    public static void draw(ChessBoard board, ChessGame.TeamColor perspective,
+                            Set<ChessPosition> highlightedSquares) {
         boolean white = perspective == ChessGame.TeamColor.WHITE;
         String labels = white ? "    a  b  c  d  e  f  g  h"
                 : "    h  g  f  e  d  c  b  a";
@@ -24,10 +32,19 @@ public class BoardRenderer {
 
             for (int screenCol = 0; screenCol < 8; screenCol++) {
                 int col = white ? 1 + screenCol : 8 - screenCol;
-                String background = (row + col) % 2 == 1 ? LIGHT_SQUARE : DARK_SQUARE;
-                ChessPiece piece = board.getPiece(new ChessPosition(row, col));
+                ChessPosition position = new ChessPosition(row, col);
+                char pieceSymbol = symbol(board.getPiece(position));
 
-                System.out.print(background + PIECE_TEXT + " " + symbol(piece) + " " + RESET);
+                boolean highlighted = highlightedSquares.contains(position);
+                String background = (row + col) % 2 == 1 ? LIGHT_SQUARE : DARK_SQUARE;
+                String square = " " + pieceSymbol + " ";
+
+                if (highlighted) {
+                    background = HIGHLIGHT_SQUARE;
+                    square = "[" + pieceSymbol + "]";
+                }
+
+                System.out.print(background + PIECE_TEXT + square + RESET);
             }
 
             System.out.println("  " + row);
